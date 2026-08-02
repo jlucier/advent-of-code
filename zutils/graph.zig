@@ -21,10 +21,6 @@ pub fn Dijkstras(comptime VData: type, comptime Context: type) type {
                 self.d = std.math.maxInt(usize);
                 self.pred.clearRetainingCapacity();
             }
-
-            fn compare(_: void, a: *const Vertex, b: *const Vertex) std.math.Order {
-                return if (a.d < b.d) .lt else if (a.d == b.d) .eq else .gt;
-            }
         };
 
         const Self = @This();
@@ -110,6 +106,23 @@ pub fn Dijkstras(comptime VData: type, comptime Context: type) type {
             return removed;
         }
 
+        /// The priority queue in find paths uses an immutable queue entry
+        /// instead of the vector pointer on its own to prevent a possible bug.
+        /// If a vertex is queued and sorted, but then later encountered with a
+        /// lower cost path and queued again, things get weird. The vertex's d
+        /// attribute is updated in place, which breaks the heap's order, and the
+        /// node would be re-enqueued. To solve this, we don't mutate the cost on
+        /// which the sort is based after enqueuing and we dupe check in the findPaths
+        /// implementation.
+        const QEntry = struct {
+            d: usize,
+            vp: *Vertex,
+
+            fn compare(_: void, a: QEntry, b: QEntry) std.math.Order {
+                return std.math.order(a.d, b.d);
+            }
+        };
+
         pub fn findPaths(self: *Self) !void {
             return self.findPathsPrint(null);
         }
@@ -123,16 +136,25 @@ pub fn Dijkstras(comptime VData: type, comptime Context: type) type {
             ) Allocator.Error!void,
         ) !void {
             const allocator = self.arena.allocator();
-            var queue: std.PriorityQueue(*Vertex, void, Vertex.compare) = .empty;
+            var queue: std.PriorityQueue(QEntry, void, QEntry.compare) = .empty;
             defer queue.deinit(allocator);
-            try queue.push(allocator, self.verts.getPtr(self.start).?);
+
+            try queue.push(allocator, .{ .d = 0, .vp = self.verts.getPtr(self.start).? });
 
             var visited = try allocator.alloc(bool, self.verts.capacity());
             defer allocator.free(visited);
             @memset(visited, false);
 
-            while (queue.pop()) |u| {
-                visited[self.verts.getIndex(u.v).?] = true;
+            while (queue.pop()) |ent| {
+                const u = ent.vp;
+                const i = self.verts.getIndex(u.v).?;
+                // already seen because better cost encountered after initial add
+                if (visited[i]) {
+                    continue;
+                }
+
+                visited[i] = true;
+
                 if (print) |p| {
                     try p(allocator, self, u);
                 }
@@ -149,10 +171,10 @@ pub fn Dijkstras(comptime VData: type, comptime Context: type) type {
                     const next_cost = u.d + n.cost;
                     if (next_cost < dv.d) {
                         // cost was beaten, relax and replace with single predecessor
+                        dv.reset();
                         dv.d = next_cost;
-                        dv.pred.clearRetainingCapacity();
                         try dv.pred.append(u.v);
-                        try queue.push(allocator, dv);
+                        try queue.push(allocator, .{ .d = next_cost, .vp = dv });
                     } else if (next_cost == dv.d) {
                         // cost was tied, add predecessor and do not enqueue since we have
                         // already hit it
