@@ -132,7 +132,8 @@ pub fn main(init: std.process.Init) !void {
     var over_100: usize = 0;
     while (iter.next()) |ent| {
         if (ent.key_ptr.* >= 100) {
-            over_100 += 1;
+            // the map is savings -> how many cheats achieved it, so sum the counts
+            over_100 += ent.value_ptr.*;
         }
     }
 

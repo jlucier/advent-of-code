@@ -129,6 +129,7 @@ pub fn Dijkstras(comptime VData: type, comptime Context: type) type {
 
             var visited = try allocator.alloc(bool, self.verts.capacity());
             defer allocator.free(visited);
+            @memset(visited, false);
 
             while (queue.pop()) |u| {
                 visited[self.verts.getIndex(u.v).?] = true;
