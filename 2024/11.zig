@@ -64,16 +64,16 @@ test "simple" {
     try std.testing.expectEqual(55312, a2);
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2024/11.txt");
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2024/11.txt");
     defer lines.deinit();
 
-    var list = try parseStones(std.heap.page_allocator, lines.items()[0]);
+    var list = try parseStones(init.gpa, lines.items()[0]);
     defer list.deinit();
 
-    const p1 = try blinkNTimes(std.heap.page_allocator, &list, 25);
+    const p1 = try blinkNTimes(init.gpa, &list, 25);
     std.debug.print("p1: {d}\n", .{p1});
 
-    const p2 = try blinkNTimes(std.heap.page_allocator, &list, 75);
+    const p2 = try blinkNTimes(init.gpa, &list, 75);
     std.debug.print("p2: {d}\n", .{p2});
 }

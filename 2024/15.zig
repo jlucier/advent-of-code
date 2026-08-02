@@ -79,9 +79,9 @@ const State = struct {
     fn moveBot2(self: *State, move: V2) !void {
         const start = self.bot.add(move);
 
-        var to_move = std.AutoArrayHashMap(V2, void).init(self.allocator);
-        defer to_move.deinit();
-        try to_move.put(self.bot, {});
+        var to_move: std.AutoArrayHashMapUnmanaged(V2, void) = .empty;
+        defer to_move.deinit(self.allocator);
+        try to_move.put(self.allocator, self.bot, {});
         var look_ahead = try std.array_list.Managed(V2).initCapacity(self.allocator, 1);
         defer look_ahead.deinit();
         look_ahead.appendAssumeCapacity(start);
@@ -105,12 +105,12 @@ const State = struct {
                         ']' => loc.add(.{ .x = -1 }),
                         else => unreachable,
                     };
-                    try to_move.put(loc, {});
+                    try to_move.put(self.allocator, loc, {});
                     try look_ahead.append(loc.add(move));
 
                     // if moving vert
                     if (move.y != 0) {
-                        try to_move.put(o, {});
+                        try to_move.put(self.allocator, o, {});
                         try look_ahead.append(o.add(move));
                     }
                 },
@@ -306,9 +306,11 @@ test "rando" {
     try std.testing.expectEqual(1430, state2.gpsSum());
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2024/15.txt");
-    var state = try parseInput(std.heap.page_allocator, lines.items());
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2024/15.txt");
+    defer lines.deinit();
+    var state = try parseInput(init.gpa, lines.items());
+    defer state.deinit();
     var state2 = try state.createDouble();
     defer state2.deinit();
 

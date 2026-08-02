@@ -191,11 +191,11 @@ test "parts" {
     try std.testing.expectEqual(2713310158, mbusiness2);
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2022/11.txt");
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2022/11.txt");
     defer lines.deinit();
-    const p1 = try monkeyBusiness(std.heap.page_allocator, lines.items(), 1);
-    const p2 = try monkeyBusiness(std.heap.page_allocator, lines.items(), 2);
+    const p1 = try monkeyBusiness(init.gpa, lines.items(), 1);
+    const p2 = try monkeyBusiness(init.gpa, lines.items(), 2);
     std.debug.print("p1: {d}\n", .{p1});
     std.debug.print("p2: {d}\n", .{p2});
 }

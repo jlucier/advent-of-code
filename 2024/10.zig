@@ -2,8 +2,8 @@ const std = @import("std");
 const zutils = @import("zutils");
 
 const V2 = zutils.V2(isize);
-const V2Set = std.AutoArrayHashMap(V2, void);
-const ReachMap = std.AutoArrayHashMap(V2, SearchVals);
+const V2Set = std.AutoArrayHashMapUnmanaged(V2, void);
+const ReachMap = std.AutoArrayHashMapUnmanaged(V2, SearchVals);
 const Grid = zutils.Grid(u8);
 
 const SearchVals = struct {
@@ -35,7 +35,7 @@ const State = struct {
             .allocator = allocator,
             .grid = grid,
             .starts = try starts.toOwnedSlice(),
-            .visited = ReachMap.init(allocator),
+            .visited = .empty,
         };
     }
 
@@ -43,9 +43,9 @@ const State = struct {
         self.grid.deinit();
         self.allocator.free(self.starts);
         for (self.visited.values()) |*v| {
-            v.vset.deinit();
+            v.vset.deinit(self.allocator);
         }
-        self.visited.deinit();
+        self.visited.deinit(self.allocator);
     }
 
     fn print(self: *const State, pos: V2) void {
@@ -75,13 +75,13 @@ const State = struct {
         }
 
         const v: i8 = @intCast(self.grid.at(@intCast(pos.y), @intCast(pos.x)));
-        try self.visited.put(pos, .{
-            .vset = V2Set.init(self.allocator),
+        try self.visited.put(self.allocator, pos, .{
+            .vset = .empty,
         });
 
         if (v == 9) {
             const tmp = self.visited.getPtr(pos).?;
-            try tmp.vset.put(pos, {});
+            try tmp.vset.put(self.allocator, pos, {});
             tmp.npaths += 1;
             return;
         }
@@ -111,7 +111,7 @@ const State = struct {
             const nreach = self.visited.getPtr(n).?;
             var myreach = self.visited.getPtr(pos).?;
             for (nreach.vset.keys()) |p| {
-                try myreach.vset.put(p, {});
+                try myreach.vset.put(self.allocator, p, {});
             }
             myreach.npaths += nreach.npaths;
         }
@@ -150,9 +150,10 @@ test "example" {
     try std.testing.expectEqual(81, ans[1]);
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2024/10.txt");
-    var st = try State.initParse(std.heap.page_allocator, lines.items());
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2024/10.txt");
+    defer lines.deinit();
+    var st = try State.initParse(init.gpa, lines.items());
     defer st.deinit();
 
     const ans = try st.parts();

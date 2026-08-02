@@ -1,9 +1,9 @@
 const std = @import("std");
 const zutils = @import("zutils");
 
-pub fn main() void {
-    const allocator = std.heap.page_allocator;
-    const ll = zutils.fs.readLines(allocator, "~/sync/dev/aoc_inputs/2022/1.txt") catch {
+pub fn main(init: std.process.Init) void {
+    const allocator = init.gpa;
+    const ll = zutils.fs.readLines(.from(init), allocator, "~/sync/dev/aoc_inputs/2022/1.txt") catch {
         std.debug.print("Failed to read", .{});
         return;
     };
@@ -11,6 +11,7 @@ pub fn main() void {
 
     var curr: u32 = 0;
     var totals = std.array_list.Managed(u32).init(allocator);
+    defer totals.deinit();
 
     for (ll.items()) |ln| {
         if (ln.len == 0) {

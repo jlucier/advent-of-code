@@ -126,9 +126,10 @@ test "example" {
     try std.testing.expectEqual(14, db.possibleFresh());
 }
 
-pub fn main() !void {
-    const input = try zutils.fs.readFile(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2025/5.txt");
-    const db = try DB.init(std.heap.page_allocator, input);
+pub fn main(init: std.process.Init) !void {
+    const input = try zutils.fs.readFile(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2025/5.txt");
+    defer init.gpa.free(input);
+    const db = try DB.init(init.gpa, input);
     defer db.deinit();
 
     std.debug.print("p1: {d}\np2: {d}\n", .{ db.countFresh(), db.possibleFresh() });

@@ -16,8 +16,8 @@ const State = struct {
 };
 
 fn getCheatCandidates(allocator: std.mem.Allocator, grid: *const Grid) ![]V2u {
-    var cells = std.AutoArrayHashMap(V2u, void).init(allocator);
-    defer cells.deinit();
+    var cells: std.AutoArrayHashMapUnmanaged(V2u, void) = .empty;
+    defer cells.deinit(allocator);
 
     var iter = grid.iterator();
     while (iter.next()) |v| {
@@ -36,7 +36,7 @@ fn getCheatCandidates(allocator: std.mem.Allocator, grid: *const Grid) ![]V2u {
             const opp = iv.add(dir);
             if (opp.inGridBounds(@intCast(grid.ncols), @intCast(grid.nrows))) {
                 if (grid.atV(opp.asType(usize)) != '#') {
-                    try cells.put(v, {});
+                    try cells.put(allocator, v, {});
                 }
             }
         }
@@ -49,7 +49,7 @@ fn getCheatCandidates(allocator: std.mem.Allocator, grid: *const Grid) ![]V2u {
 fn parts(
     arena: *std.heap.ArenaAllocator,
     lines: []const []const u8,
-) !std.AutoArrayHashMap(usize, usize) {
+) !std.AutoArrayHashMapUnmanaged(usize, usize) {
     const allocator = arena.allocator();
     const start = zutils.indexOf2DScalar(u8, lines, 'S').?;
     const end = zutils.indexOf2DScalar(u8, lines, 'E').?;
@@ -62,7 +62,7 @@ fn parts(
     const og_cost = dj.verts.getPtr(end).?.d;
 
     const cheats = try getCheatCandidates(allocator, &grid);
-    var successful = std.AutoArrayHashMap(usize, usize).init(allocator);
+    var successful: std.AutoArrayHashMapUnmanaged(usize, usize) = .empty;
     for (cheats) |c| {
         // unblock cheat
         grid.atPtrV(c).* = '.';
@@ -76,7 +76,7 @@ fn parts(
         const new_cost = dj.verts.getPtr(end).?.d;
         if (new_cost < og_cost) {
             const imp = og_cost - new_cost;
-            const res = try successful.getOrPutValue(imp, 0);
+            const res = try successful.getOrPutValue(allocator, imp, 0);
             res.value_ptr.* += 1;
         }
 
@@ -123,13 +123,10 @@ test "example" {
     try std.testing.expectEqual(1, successful.get(64));
 }
 
-pub fn main() !void {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLinesArena(.from(init), init.arena, "~/sync/dev/aoc_inputs/2024/20.txt");
 
-    const lines = try zutils.fs.readLinesArena(&arena, "~/sync/dev/aoc_inputs/2024/20.txt");
-
-    const res = try parts(&arena, lines.items());
+    const res = try parts(init.arena, lines.items());
     var iter = res.iterator();
 
     var over_100: usize = 0;

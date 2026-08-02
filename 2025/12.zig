@@ -115,9 +115,9 @@ test "example" {
     try std.testing.expectEqual(2, res);
 }
 
-pub fn main() !void {
-    const input = try zutils.fs.readFile(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2025/12.txt");
-    defer std.heap.page_allocator.free(input);
+pub fn main(init: std.process.Init) !void {
+    const input = try zutils.fs.readFile(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2025/12.txt");
+    defer init.gpa.free(input);
 
     const res = try solve(input);
     std.debug.print("p1: {d}\n", .{res});

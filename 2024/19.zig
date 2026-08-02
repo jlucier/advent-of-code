@@ -47,9 +47,9 @@ const StateSortCtx = struct {
 /// Eagle eye from liz noticing that this must be the same kind of problem. Still
 /// a really cool method, need to actually remember it this time.
 fn nfa(allocator: std.mem.Allocator, pstate: *const ProblemState, pattern: []const u8) !usize {
-    var states = std.StringArrayHashMap(usize).init(allocator);
-    defer states.deinit();
-    try states.put(pattern, 1);
+    var states: std.StringArrayHashMapUnmanaged(usize) = .empty;
+    defer states.deinit(allocator);
+    try states.put(allocator, pattern, 1);
 
     var end_n: usize = 0;
     var iters: usize = 0;
@@ -68,7 +68,7 @@ fn nfa(allocator: std.mem.Allocator, pstate: *const ProblemState, pattern: []con
 
         for (pstate.options) |opt| {
             if (std.mem.startsWith(u8, remaining_ptrn, opt)) {
-                const res = try states.getOrPutValue(remaining_ptrn[opt.len..], 0);
+                const res = try states.getOrPutValue(allocator, remaining_ptrn[opt.len..], 0);
                 res.value_ptr.* += n;
             }
         }
@@ -124,14 +124,15 @@ test "full example" {
     try std.testing.expectEqual(16, ans[1]);
 }
 
-pub fn main() !void {
+pub fn main(init: std.process.Init) !void {
     const lines = try zutils.fs.readLines(
-        std.heap.page_allocator,
+        .from(init),
+        init.gpa,
         "~/sync/dev/aoc_inputs/2024/19.txt",
     );
     defer lines.deinit();
 
-    const ans = try parts(std.heap.page_allocator, lines.items());
+    const ans = try parts(init.gpa, lines.items());
 
     std.debug.print("p1: {d}\n", .{ans[0]});
     std.debug.print("p2: {d}\n", .{ans[1]});

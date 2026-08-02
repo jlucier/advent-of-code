@@ -130,16 +130,14 @@ test "ex" {
     try std.testing.expectEqualStrings("6,1", ans.p2);
 }
 
-pub fn main() !void {
+pub fn main(init: std.process.Init) !void {
     // Why go through all the effort to make the dijstras implementation able to create its own
     // arena just to avoid using that and plubming in our own? Turns out that loading all the
     // input data and initial stuff into the same arena seems to "prime" it with enough space
     // so that none of the further operations cause it to grow. Fun.
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-    const lines = try zutils.fs.readLinesArena(&arena, "~/sync/dev/aoc_inputs/2024/18.txt");
+    const lines = try zutils.fs.readLinesArena(.from(init), init.arena, "~/sync/dev/aoc_inputs/2024/18.txt");
 
-    const ans = try parts(&arena, 71, lines.items(), 1024);
+    const ans = try parts(init.arena, 71, lines.items(), 1024);
 
     std.debug.print("p1: {d}\n", .{ans.p1});
     std.debug.print("p2: {s}\n", .{ans.p2});

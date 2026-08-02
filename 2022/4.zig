@@ -54,8 +54,8 @@ test "overlaps" {
     }
 }
 
-pub fn main() !void {
-    const ll = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2022/4.txt");
+pub fn main(init: std.process.Init) !void {
+    const ll = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2022/4.txt");
     defer ll.deinit();
 
     var contained: u32 = 0;

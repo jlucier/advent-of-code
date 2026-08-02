@@ -49,22 +49,16 @@ test "stuff" {
     try std.testing.expectEqual(26, searchForNUnique(test_inps[4], 14));
 }
 
-pub fn main() void {
-    const file = zutils.fs.openFile(
-        std.heap.page_allocator,
+pub fn main(init: std.process.Init) void {
+    const buf = zutils.fs.readFile(
+        .from(init),
+        init.gpa,
         "~/sync/dev/aoc_inputs/2022/6.txt",
-        .{ .mode = .read_only },
     ) catch {
-        std.debug.print("Failed to open file\n", .{});
-        return;
-    };
-    defer file.close();
-
-    const buf = file.readToEndAlloc(std.heap.page_allocator, 1_000_000) catch {
         std.debug.print("Failed to read file\n", .{});
         return;
     };
-    defer std.heap.page_allocator.free(buf);
+    defer init.gpa.free(buf);
 
     std.debug.print("p1: {d}\n", .{searchForNUnique(buf, 4)});
     std.debug.print("p2: {d}\n", .{searchForNUnique(buf, 14)});

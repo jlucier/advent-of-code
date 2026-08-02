@@ -66,8 +66,9 @@ test "example" {
     try std.testing.expectEqual(43, res[1]);
 }
 
-pub fn main() !void {
-    const input = try zutils.fs.readFile(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2025/4.txt");
-    const res = try parts(std.heap.page_allocator, input);
+pub fn main(init: std.process.Init) !void {
+    const input = try zutils.fs.readFile(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2025/4.txt");
+    defer init.gpa.free(input);
+    const res = try parts(init.gpa, input);
     std.debug.print("p1: {d}\np2: {d}\n", .{ res[0], res[1] });
 }

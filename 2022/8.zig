@@ -165,19 +165,20 @@ test "p2" {
     try std.testing.expectEqual(8, findBestSpot(&grid));
 }
 
-pub fn main() void {
-    const ll = zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2022/8.txt") catch {
+pub fn main(init: std.process.Init) void {
+    const ll = zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2022/8.txt") catch {
         std.debug.print("Could not read file\n", .{});
         return;
     };
+    defer ll.deinit();
 
-    var grid = makeGrid(std.heap.page_allocator, ll.items()) catch {
+    var grid = makeGrid(init.gpa, ll.items()) catch {
         std.debug.print("Could not make grid\n", .{});
         return;
     };
     defer grid.deinit();
 
-    const p1 = visibleTrees(std.heap.page_allocator, &grid) catch {
+    const p1 = visibleTrees(init.gpa, &grid) catch {
         std.debug.print("Could not find vis\n", .{});
         return;
     };

@@ -103,14 +103,14 @@ fn reactTail(head: *const V2, tail: *V2) V2 {
 }
 
 fn trackTail(allocator: std.mem.Allocator, moves: []const []const u8, comptime n: comptime_int) !usize {
-    var positions = std.array_hash_map.AutoArrayHashMap(V2, void).init(allocator);
-    defer positions.deinit();
+    var positions: std.AutoArrayHashMapUnmanaged(V2, void) = .empty;
+    defer positions.deinit(allocator);
     var rope = [_]V2{.{}} ** n;
 
     // start processing
     var head = &rope[0];
     const tail = &rope[rope.len - 1];
-    try positions.put(tail.*, {});
+    try positions.put(allocator, tail.*, {});
 
     for (moves) |m| {
         const mv = try parseMove(m);
@@ -128,7 +128,7 @@ fn trackTail(allocator: std.mem.Allocator, moves: []const []const u8, comptime n
                 _ = reactTail(&rope[vi], &rope[vi + 1]);
             }
             // track actual tail position
-            try positions.put(tail.*, {});
+            try positions.put(allocator, tail.*, {});
         }
     }
 
@@ -180,20 +180,20 @@ test "p2 harder" {
     try std.testing.expectEqual(36, npos);
 }
 
-pub fn main() void {
-    const moves = zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2022/9.txt") catch {
+pub fn main(init: std.process.Init) void {
+    const moves = zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2022/9.txt") catch {
         std.debug.print("Failed to read file\n", .{});
         return;
     };
     defer moves.deinit();
 
-    const p1 = trackTail(std.heap.page_allocator, moves.items(), 2) catch {
+    const p1 = trackTail(init.gpa, moves.items(), 2) catch {
         std.debug.print("Failed to process moves\n", .{});
         return;
     };
     std.debug.print("p1: {d}\n", .{p1});
 
-    const p2 = trackTail(std.heap.page_allocator, moves.items(), 10) catch {
+    const p2 = trackTail(init.gpa, moves.items(), 10) catch {
         std.debug.print("Failed to process moves\n", .{});
         return;
     };

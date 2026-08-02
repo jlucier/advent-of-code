@@ -58,8 +58,8 @@ fn pressLights(gpa: std.mem.Allocator, state: []const u8, button: []const usize)
 
 fn solveLights(gpa: std.mem.Allocator, machine: *const Machine) !usize {
     const max_states = std.math.pow(usize, 2, machine.target.len);
-    var states = std.StringArrayHashMap(usize).init(gpa);
-    try states.ensureTotalCapacity(max_states);
+    var states: std.StringArrayHashMapUnmanaged(usize) = .empty;
+    try states.ensureTotalCapacity(gpa, max_states);
 
     const starter = try gpa.alloc(u8, machine.target.len);
     defer gpa.free(starter);
@@ -70,18 +70,18 @@ fn solveLights(gpa: std.mem.Allocator, machine: *const Machine) !usize {
     while (states.count() > 0) : (i += 1) {
         if (states.get(machine.target) orelse 0 >= 1) return i;
 
-        var next = std.StringArrayHashMap(usize).init(gpa);
-        try next.ensureTotalCapacity(max_states);
+        var next: std.StringArrayHashMapUnmanaged(usize) = .empty;
+        try next.ensureTotalCapacity(gpa, max_states);
 
         var iter = states.iterator();
         while (iter.next()) |s| {
             for (machine.buttons) |b| {
                 const nS = try pressLights(gpa, s.key_ptr.*, b);
-                const res = (try next.getOrPutValue(nS, 0));
+                const res = (try next.getOrPutValue(gpa, nS, 0));
                 res.value_ptr.* += 1;
             }
         }
-        states.deinit();
+        states.deinit(gpa);
         states = next;
     }
     return 0;
@@ -190,9 +190,10 @@ test "example" {
     try std.testing.expectEqual(33, res[1]);
 }
 
-pub fn main() !void {
-    const input = try zutils.fs.readFile(std.heap.page_allocator, //
+pub fn main(init: std.process.Init) !void {
+    const input = try zutils.fs.readFile(.from(init), init.gpa, //
         "~/sync/dev/aoc_inputs/2025/10.txt");
-    const res = try solve(std.heap.page_allocator, input);
+    defer init.gpa.free(input);
+    const res = try solve(init.gpa, input);
     std.debug.print("p1: {d}\np2: {d}\n", .{ res[0], res[1] });
 }

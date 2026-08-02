@@ -5,21 +5,23 @@ const Grid = zutils.Grid(u8);
 const V2 = zutils.V2(isize);
 
 const Guard = struct {
-    const UniquePos = std.AutoArrayHashMap(V2, void);
+    const UniquePos = std.AutoArrayHashMapUnmanaged(V2, void);
+    allocator: std.mem.Allocator,
     pos: V2,
     dir: V2,
     uniq: UniquePos,
 
     pub fn init(allocator: std.mem.Allocator) Guard {
         return .{
+            .allocator = allocator,
             .pos = .{},
             .dir = .{ .x = 0, .y = 1 },
-            .uniq = UniquePos.init(allocator),
+            .uniq = .empty,
         };
     }
 
     pub fn deinit(self: *Guard) void {
-        self.uniq.deinit();
+        self.uniq.deinit(self.allocator);
     }
 
     pub fn moveOnce(self: *Guard, grid: *const Grid) !?V2 {
@@ -30,7 +32,7 @@ const Guard = struct {
             } else if (grid.at(@intCast(next.y), @intCast(next.x)) == 0) {
                 // open, move
                 self.pos = next;
-                try self.uniq.put(next, {});
+                try self.uniq.put(self.allocator, next, {});
                 return self.pos;
             } else {
                 // turn and retry
@@ -44,10 +46,10 @@ const Guard = struct {
     }
 
     pub fn moveUntilLoop(self: *Guard, allocator: std.mem.Allocator, grid: *const Grid) !bool {
-        var cache = std.AutoArrayHashMap([2]V2, void).init(allocator);
-        defer cache.deinit();
+        var cache: std.AutoArrayHashMapUnmanaged([2]V2, void) = .empty;
+        defer cache.deinit(allocator);
         while (try self.moveOnce(grid)) |next| {
-            const res = try cache.getOrPut(.{ next, self.dir });
+            const res = try cache.getOrPut(allocator, .{ next, self.dir });
             if (res.found_existing) {
                 // loop detected
                 return true;
@@ -105,7 +107,7 @@ fn parse(allocator: std.mem.Allocator, lines: []const []const u8) !ParseReturnVa
             if (c == '^') {
                 // need to transposeY for start y
                 ret.guard.pos = V2{ .x = @intCast(x), .y = @intCast(ret.grid.nrows - y) };
-                try ret.guard.uniq.put(ret.guard.pos, {});
+                try ret.guard.uniq.put(allocator, ret.guard.pos, {});
                 break :outer;
             }
         }
@@ -172,11 +174,11 @@ test "p1" {
     try std.testing.expectEqual(6, ans[1]);
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2024/6.txt");
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2024/6.txt");
     defer lines.deinit();
 
-    const ans = try solve(std.heap.page_allocator, lines.items());
+    const ans = try solve(init.gpa, lines.items());
     std.debug.print("p1: {d}\n", .{ans[0]});
     std.debug.print("p2: {d}\n", .{ans[1]});
 }

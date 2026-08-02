@@ -37,9 +37,10 @@ test "example" {
     try std.testing.expectEqual(3121910778619, res[1]);
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readFile(std.heap.page_allocator, //
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readFile(.from(init), init.gpa, //
         "~/sync/dev/aoc_inputs/2025/3.txt");
+    defer init.gpa.free(lines);
     const res = try parts(lines);
     std.debug.print("p1: {}\np2: {}\n", .{ res[0], res[1] });
 }

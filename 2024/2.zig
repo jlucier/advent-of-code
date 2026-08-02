@@ -95,10 +95,10 @@ test "example" {
     try std.testing.expectEqual(4, zutils.sum(usize, &answers));
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2024/2.txt");
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2024/2.txt");
     defer lines.deinit();
-    const answers = try parts(std.heap.page_allocator, lines.items());
+    const answers = try parts(init.gpa, lines.items());
     std.debug.print("p1: {d}\n", .{answers[0]});
     std.debug.print("p2: {d}\n", .{zutils.sum(usize, &answers)});
 }

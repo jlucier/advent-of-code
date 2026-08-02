@@ -2,24 +2,24 @@ const std = @import("std");
 const zutils = @import("zutils");
 
 const V2 = zutils.V2(isize);
-const AntMap = std.AutoArrayHashMap(u8, std.array_list.Managed(V2));
+const AntMap = std.AutoArrayHashMapUnmanaged(u8, std.array_list.Managed(V2));
 
-fn deinitAntMap(map: *AntMap) void {
+fn deinitAntMap(allocator: std.mem.Allocator, map: *AntMap) void {
     for (map.values()) |v| {
         v.deinit();
     }
-    map.deinit();
+    map.deinit(allocator);
 }
 
 fn parseAntenna(allocator: std.mem.Allocator, lines: []const []const u8) !AntMap {
-    var map = AntMap.init(allocator);
+    var map: AntMap = .empty;
 
     for (lines, 0..) |ln, y| {
         for (ln, 0..) |c, x| {
             switch (c) {
                 '.' => continue,
                 else => {
-                    const res = try map.getOrPut(c);
+                    const res = try map.getOrPut(allocator, c);
                     if (!res.found_existing) {
                         res.value_ptr.* = std.array_list.Managed(V2).init(allocator);
                     }
@@ -39,8 +39,8 @@ fn totalAntinodes(
     ncols: usize,
     p2: bool,
 ) !usize {
-    var uniq = std.AutoArrayHashMap(V2, void).init(allocator);
-    defer uniq.deinit();
+    var uniq: std.AutoArrayHashMapUnmanaged(V2, void) = .empty;
+    defer uniq.deinit(allocator);
 
     for (map.values()) |*v| {
         // if more than 1 of this frequency, each node will be in line with at least
@@ -48,7 +48,7 @@ fn totalAntinodes(
 
         for (v.items) |a| {
             if (p2 and v.items.len > 1) {
-                try uniq.put(a, {});
+                try uniq.put(allocator, a, {});
             }
             for (v.items) |b| {
                 if (a.equal(b)) {
@@ -63,7 +63,7 @@ fn totalAntinodes(
                         break;
                     }
                     if (anti.x >= 0 and anti.x < ncols and anti.y >= 0 and anti.y < nrows) {
-                        try uniq.put(anti, {});
+                        try uniq.put(allocator, anti, {});
                         anti.addMut(node_dir);
                     } else {
                         break;
@@ -77,7 +77,7 @@ fn totalAntinodes(
 
 fn parts(allocator: std.mem.Allocator, lines: []const []const u8) ![2]usize {
     var map = try parseAntenna(allocator, lines);
-    defer deinitAntMap(&map);
+    defer deinitAntMap(allocator, &map);
     const nrows = lines.len;
     const ncols = lines[0].len;
 
@@ -108,9 +108,10 @@ test "parts" {
     try std.testing.expectEqual(34, ans[1]);
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2024/8.txt");
-    const ans = try parts(std.heap.page_allocator, lines.items());
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2024/8.txt");
+    defer lines.deinit();
+    const ans = try parts(init.gpa, lines.items());
 
     std.debug.print("p1: {d}\n", .{ans[0]});
     std.debug.print("p2: {d}\n", .{ans[1]});

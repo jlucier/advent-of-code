@@ -63,20 +63,23 @@ fn runInstuctions(lines: []const []const u8) !isize {
 }
 
 test "p1" {
-    const p = try std.fs.cwd().realpathAlloc(
-        std.testing.allocator,
+    const ctx: zutils.fs.Ctx = .noEnv(std.testing.io);
+
+    const p = try std.Io.Dir.cwd().realPathFileAlloc(
+        ctx.io,
         "2022/examples/10.txt",
+        std.testing.allocator,
     );
     defer std.testing.allocator.free(p);
 
-    const lines = try zutils.fs.readLines(std.testing.allocator, p);
+    const lines = try zutils.fs.readLines(ctx, std.testing.allocator, p);
     defer lines.deinit();
 
     try std.testing.expectEqual(13140, try runInstuctions(lines.items()));
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2022/10.txt");
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2022/10.txt");
     defer lines.deinit();
     std.debug.print("p1: {}\n", .{try runInstuctions(lines.items())});
 }

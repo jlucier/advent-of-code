@@ -179,18 +179,19 @@ test "test both parts" {
     try doIt(std.testing.allocator, &inp, 1);
 }
 
-pub fn main() void {
-    const lines = zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2022/5.txt") catch {
+pub fn main(init: std.process.Init) void {
+    const lines = zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2022/5.txt") catch {
         std.debug.print("Could not read input\n", .{});
         return;
     };
+    defer lines.deinit();
 
-    doIt(std.heap.page_allocator, lines.items(), 0) catch {
+    doIt(init.gpa, lines.items(), 0) catch {
         std.debug.print("Failed to do it\n", .{});
         return;
     };
 
-    doIt(std.heap.page_allocator, lines.items(), 1) catch {
+    doIt(init.gpa, lines.items(), 1) catch {
         std.debug.print("Failed to do it\n", .{});
         return;
     };

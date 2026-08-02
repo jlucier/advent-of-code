@@ -2,21 +2,21 @@ const std = @import("std");
 const zutils = @import("zutils");
 
 const NodeList = std.array_list.Managed([]const u8);
-const Graph = std.array_hash_map.StringArrayHashMap(NodeList);
-const SearchCache = std.array_hash_map.StringArrayHashMap(usize);
+const Graph = std.StringArrayHashMapUnmanaged(NodeList);
+const SearchCache = std.StringArrayHashMapUnmanaged(usize);
 
-fn deinitGraph(g: *Graph) void {
+fn deinitGraph(gpa: std.mem.Allocator, g: *Graph) void {
     var iter = g.iterator();
     while (iter.next()) |e| {
         e.value_ptr.deinit();
     }
 
-    g.deinit();
+    g.deinit(gpa);
 }
 
 fn parse(gpa: std.mem.Allocator, input: []const u8) !Graph {
     var iter = std.mem.splitScalar(u8, input, '\n');
-    var graph = Graph.init(gpa);
+    var graph: Graph = .empty;
 
     while (iter.next()) |ln| {
         if (ln.len == 0) continue;
@@ -27,7 +27,7 @@ fn parse(gpa: std.mem.Allocator, input: []const u8) !Graph {
         while (lnIt.next()) |part| {
             if (first) {
                 const key = part[0 .. part.len - 1];
-                try graph.put(key, NodeList.init(gpa));
+                try graph.put(gpa, key, NodeList.init(gpa));
                 nl = graph.getPtr(key).?;
                 first = false;
             } else {
@@ -72,9 +72,9 @@ fn paths(
     start: []const u8,
     end: []const u8,
 ) !usize {
-    var allNodes = SearchCache.init(gpa);
-    defer allNodes.deinit();
-    try allNodes.ensureTotalCapacity(g.count());
+    var allNodes: SearchCache = .empty;
+    defer allNodes.deinit(gpa);
+    try allNodes.ensureTotalCapacity(gpa, g.count());
 
     return explore(g, &allNodes, start, end);
 }
@@ -90,7 +90,7 @@ fn p2(gpa: std.mem.Allocator, g: *const Graph, start: []const u8, end: []const u
 
 fn solve(gpa: std.mem.Allocator, input: []const u8) ![2]usize {
     var g = try parse(gpa, input);
-    defer deinitGraph(&g);
+    defer deinitGraph(gpa, &g);
 
     return .{
         try paths(gpa, &g, "you", "out"),
@@ -113,7 +113,7 @@ test "example.p1" {
     ;
 
     var g = try parse(std.testing.allocator, input);
-    defer deinitGraph(&g);
+    defer deinitGraph(std.testing.allocator, &g);
     try std.testing.expectEqual(5, try paths(std.testing.allocator, &g, "you", "out"));
 }
 
@@ -134,12 +134,13 @@ test "example.p2" {
         \\hhh: out
     ;
     var g = try parse(std.testing.allocator, input);
-    defer deinitGraph(&g);
+    defer deinitGraph(std.testing.allocator, &g);
     try std.testing.expectEqual(2, try p2(std.testing.allocator, &g, "svr", "out"));
 }
 
-pub fn main() !void {
-    const input = try zutils.fs.readFile(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2025/11.txt");
-    const res = try solve(std.heap.page_allocator, input);
+pub fn main(init: std.process.Init) !void {
+    const input = try zutils.fs.readFile(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2025/11.txt");
+    defer init.gpa.free(input);
+    const res = try solve(init.gpa, input);
     std.debug.print("p1: {d}\np2: {d}\n", .{ res[0], res[1] });
 }

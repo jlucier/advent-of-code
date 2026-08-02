@@ -31,12 +31,13 @@ fn addZ3(b: *std.Build, comps: []*std.Build.Step.Compile) void {
 
     for (comps) |c| {
         c.step.dependOn(&cmake_build.step);
-        c.addIncludePath(b.path(b.pathJoin(&.{ z3_src, "/src/api" })));
-        c.addIncludePath(b.path(b.pathJoin(&.{ z3_build, "/include" })));
+        const m = c.root_module;
+        m.addIncludePath(b.path(b.pathJoin(&.{ z3_src, "/src/api" })));
+        m.addIncludePath(b.path(b.pathJoin(&.{ z3_build, "/include" })));
 
-        c.addLibraryPath(b.path(z3_build));
-        c.linkSystemLibrary("z3");
-        c.linkLibCpp();
+        m.addLibraryPath(b.path(z3_build));
+        m.linkSystemLibrary("z3", .{});
+        m.link_libcpp = true;
     }
 }
 
@@ -58,16 +59,18 @@ pub fn build(b: *std.Build) !void {
     all_test_step.dependOn(&run_ztest.step);
 
     // iterate through day files and add targets
-    const cwd = std.fs.cwd();
+    const io = b.graph.io;
+    const cwd: std.Io.Dir = .cwd();
     var z3_dependants = std.array_list.Managed(*std.Build.Step.Compile).init(std.heap.page_allocator);
     defer z3_dependants.deinit();
 
     for (YEAR_DIRS) |y| {
-        const year = try cwd.openDir(y, .{ .iterate = true });
+        const year = try cwd.openDir(io, y, .{ .iterate = true });
+        defer year.close(io);
         const run_year_step = b.step(b.fmt("run_{s}", .{y}), b.fmt("Run all in {s}", .{y}));
 
         var iter = year.iterate();
-        while (try iter.next()) |ent| {
+        while (try iter.next(io)) |ent| {
             switch (ent.kind) {
                 .file => {
                     if (!std.mem.endsWith(u8, ent.name, ".zig")) {

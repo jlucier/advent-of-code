@@ -95,8 +95,8 @@ test "test input" {
     try std.testing.expectEqual(charToPriority('r'), b1);
 }
 
-pub fn main() void {
-    const ll = zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2022/3.txt") catch {
+pub fn main(init: std.process.Init) void {
+    const ll = zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2022/3.txt") catch {
         std.debug.print("Failed to read\n", .{});
         return;
     };
@@ -114,7 +114,7 @@ pub fn main() void {
     var i: u32 = 0;
     var p2: u32 = 0;
     while (i < ll.size()) : (i += 3) {
-        p2 += getBadge(std.heap.page_allocator, ll.items()[i .. i + 3]) catch {
+        p2 += getBadge(init.gpa, ll.items()[i .. i + 3]) catch {
             std.debug.print("Failed to get badge on input {d}", .{i});
             return;
         };

@@ -188,11 +188,9 @@ test "p2" {
     try std.testing.expectEqual(2858, layout.checksum());
 }
 
-pub fn main() !void {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-    const allocator = arena.allocator();
-    const lines = try zutils.fs.readLines(allocator, "~/sync/dev/aoc_inputs/2024/9.txt");
+pub fn main(init: std.process.Init) !void {
+    const allocator = init.arena.allocator();
+    const lines = try zutils.fs.readLines(.from(init), allocator, "~/sync/dev/aoc_inputs/2024/9.txt");
     const ln = lines.items()[0];
 
     var layout1 = try Layout.init(allocator, ln);
@@ -201,7 +199,7 @@ pub fn main() !void {
     std.debug.print("p1: {d}\n", .{layout1.checksum()});
 
     var layout2 = try Layout.init(allocator, ln);
-    try layout2.compactP2(std.heap.page_allocator);
+    try layout2.compactP2(init.gpa);
 
     std.debug.print("p2: {d}\n", .{layout2.checksum()});
 }

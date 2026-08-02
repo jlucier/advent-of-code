@@ -86,9 +86,10 @@ test "tests" {
     try std.testing.expectEqual(31, res[1]);
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2024/1.txt");
-    const res = try doParts(std.heap.page_allocator, lines.items());
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2024/1.txt");
+    defer lines.deinit();
+    const res = try doParts(init.gpa, lines.items());
 
     std.debug.print("p1: {d}\np2: {d}\n", .{ res[0], res[1] });
 }

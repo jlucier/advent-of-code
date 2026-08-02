@@ -187,10 +187,11 @@ test "p2" {
     try std.testing.expectEqual(9, try p2(std.testing.allocator, &TEST_LINES));
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2024/4.txt");
-    const a1 = try p1(std.heap.page_allocator, lines.items());
-    const a2 = try p2(std.heap.page_allocator, lines.items());
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2024/4.txt");
+    defer lines.deinit();
+    const a1 = try p1(init.gpa, lines.items());
+    const a2 = try p2(init.gpa, lines.items());
 
     std.debug.print("p1: {d}\n", .{a1});
     std.debug.print("p2: {d}\n", .{a2});

@@ -85,10 +85,10 @@ test "basic" {
     try std.testing.expectEqual(4174379265, res[1]);
 }
 
-pub fn main() !void {
-    const input = try zutils.fs.readFile(std.heap.page_allocator, //
+pub fn main(init: std.process.Init) !void {
+    const input = try zutils.fs.readFile(.from(init), init.gpa, //
         "~/sync/dev/aoc_inputs/2025/2.txt");
-    defer std.heap.page_allocator.free(input);
+    defer init.gpa.free(input);
 
     const out = try solve(input);
     std.debug.print("p1: {d}\np2: {d}\n", .{ out[0], out[1] });

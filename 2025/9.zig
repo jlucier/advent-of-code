@@ -104,11 +104,11 @@ test "validateRect" {
     try std.testing.expect(!validateRect(poly, .{ .x = 6, .y = 1 }, .{ .x = 11, .y = 5 }));
 }
 
-pub fn main() !void {
-    const inp = try zutils.fs.readFile(std.heap.page_allocator, //
+pub fn main(init: std.process.Init) !void {
+    const inp = try zutils.fs.readFile(.from(init), init.gpa, //
         "~/sync/dev/aoc_inputs/2025/9.txt");
-    defer std.heap.page_allocator.free(inp);
+    defer init.gpa.free(inp);
 
-    const res = try solve(std.heap.page_allocator, inp);
+    const res = try solve(init.gpa, inp);
     std.debug.print("p1: {d}\np2: {d}\n", .{ res[0], res[1] });
 }

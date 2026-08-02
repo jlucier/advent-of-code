@@ -77,11 +77,11 @@ test "example" {
     try std.testing.expectEqual(40, res[1]);
 }
 
-pub fn main() !void {
-    const sl = try zutils.fs.readLines(std.heap.page_allocator, //
+pub fn main(init: std.process.Init) !void {
+    const sl = try zutils.fs.readLines(.from(init), init.gpa, //
         "~/sync/dev/aoc_inputs/2025/7.txt");
     defer sl.deinit();
 
-    const res = try solve(std.heap.page_allocator, sl.list.items);
+    const res = try solve(init.gpa, sl.list.items);
     std.debug.print("p1: {d}\np2: {d}\n", .{ res[0], res[1] });
 }

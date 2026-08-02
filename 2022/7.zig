@@ -5,7 +5,7 @@ const TOTAL_DISK = 70000000;
 const NEEDED_DISK = 30000000;
 
 const INode = struct {
-    const INodeMap = std.StringArrayHashMap(INode);
+    const INodeMap = std.StringArrayHashMapUnmanaged(INode);
     const INodeType = enum {
         file,
         dir,
@@ -22,11 +22,11 @@ const INode = struct {
     children: INodeMap,
 
     /// Deinit and free all children
-    pub fn deinit(self: *INode) void {
+    pub fn deinit(self: *INode, allocator: std.mem.Allocator) void {
         for (self.children.values()) |*child| {
-            child.deinit();
+            child.deinit(allocator);
         }
-        self.children.deinit();
+        self.children.deinit(allocator);
     }
 
     // /// Get the total size of the subtree beneath this node
@@ -123,7 +123,7 @@ fn makeFS(allocator: std.mem.Allocator, lines: []const []const u8) !INode {
     var root = INode{
         .typ = .dir,
         .name = "/",
-        .children = INode.INodeMap.init(allocator),
+        .children = .empty,
     };
 
     var curr_node = &root;
@@ -146,10 +146,10 @@ fn makeFS(allocator: std.mem.Allocator, lines: []const []const u8) !INode {
         } else {
             // ls output
             const typ: INode.INodeType = if (std.mem.eql(u8, parts[0], "dir")) .dir else .file;
-            try curr_node.children.put(parts[1], .{
+            try curr_node.children.put(allocator, parts[1], .{
                 .parent = curr_node,
                 .name = parts[1],
-                .children = INode.INodeMap.init(allocator),
+                .children = .empty,
                 .typ = typ,
             });
             var new_node = curr_node.children.getPtr(parts[1]).?;
@@ -191,7 +191,7 @@ test "p1" {
         "7214296 k",
     };
     var fs = try makeFS(std.testing.allocator, &lines);
-    defer fs.deinit();
+    defer fs.deinit(std.testing.allocator);
 
     // part 1
     const v = fs.part1(100000);
@@ -206,19 +206,20 @@ test "p1" {
     try std.testing.expectEqual(24933642, fs.part2(additional_needed));
 }
 
-pub fn main() void {
-    const lines = zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2022/7.txt") catch {
+pub fn main(init: std.process.Init) void {
+    const lines = zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2022/7.txt") catch {
         std.debug.print("Failed to read input\n", .{});
         return;
     };
+    defer lines.deinit();
 
-    var fs = makeFS(std.heap.page_allocator, lines.items()) catch {
+    var fs = makeFS(init.gpa, lines.items()) catch {
         std.debug.print("Failed to parse\n", .{});
         return;
     };
-    defer fs.deinit();
+    defer fs.deinit(init.gpa);
 
-    // fs.tree(std.heap.page_allocator, 0) catch {
+    // fs.tree(init.gpa, 0) catch {
     //     std.debug.print("Failed to print\n", .{});
     //     return;
     // };

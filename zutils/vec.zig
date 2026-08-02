@@ -11,9 +11,7 @@ fn toSigned(comptime T: type) type {
             if (tinfo.int.signedness == .signed) {
                 return T;
             }
-            var signed = tinfo;
-            signed.int.signedness = .signed;
-            return @Type(signed);
+            return @Int(.signed, tinfo.int.bits);
         },
         .float => T,
         else => @compileError("V2 type needs to be numeric"),

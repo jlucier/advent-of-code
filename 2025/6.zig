@@ -105,13 +105,10 @@ test "example" {
     try std.testing.expectEqual(3263827, res[1]);
 }
 
-pub fn main() !void {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-
-    const input = try zutils.fs.readLines(arena.allocator(), //
+pub fn main(init: std.process.Init) !void {
+    const input = try zutils.fs.readLines(.from(init), init.arena.allocator(), //
         "~/sync/dev/aoc_inputs/2025/6.txt");
-    const eqns = try parseEquations(&arena, input.list.items);
+    const eqns = try parseEquations(init.arena, input.list.items);
 
     const res = parts(eqns);
     std.debug.print("p1: {d}\np2: {d}\n", .{ res[0], res[1] });

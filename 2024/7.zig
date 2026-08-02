@@ -95,12 +95,10 @@ test "part" {
     try std.testing.expectEqual(11387, res[1]);
 }
 
-pub fn main() !void {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-    const allocator = arena.allocator();
+pub fn main(init: std.process.Init) !void {
+    const allocator = init.arena.allocator();
 
-    const lines = try zutils.fs.readLines(allocator, "~/sync/dev/aoc_inputs/2024/7.txt");
+    const lines = try zutils.fs.readLines(.from(init), allocator, "~/sync/dev/aoc_inputs/2024/7.txt");
 
     const res = try checkSolvable(allocator, lines.items());
     std.debug.print("p1: {d}\n", .{res[0]});

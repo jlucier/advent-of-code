@@ -239,12 +239,12 @@ test "p2" {
     try std.testing.expectEqual(117440, ans.p2);
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2024/17.txt");
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2024/17.txt");
     defer lines.deinit();
 
-    const ans = try parts(std.heap.page_allocator, lines.items());
-    defer std.heap.page_allocator.free(ans.p1);
+    const ans = try parts(init.gpa, lines.items());
+    defer init.gpa.free(ans.p1);
 
     std.debug.print("p1: {s}\n", .{ans.p1});
     std.debug.print("p2: {d}\n", .{ans.p2});

@@ -199,12 +199,10 @@ test "example2" {
     try std.testing.expectEqual(64, ans[1]);
 }
 
-pub fn main() !void {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-    const lines = try zutils.fs.readLines(arena.allocator(), "~/sync/dev/aoc_inputs/2024/16.txt");
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.arena.allocator(), "~/sync/dev/aoc_inputs/2024/16.txt");
 
-    const ans = try parts(&arena, lines.items());
+    const ans = try parts(init.arena, lines.items());
     std.debug.print("p1: {d}\n", .{ans[0]});
     std.debug.print("p2: {d}\n", .{ans[1]});
 }

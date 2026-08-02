@@ -87,12 +87,12 @@ test "example" {
     try std.testing.expectEqual(480, solve(games, 0));
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2024/13.txt");
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2024/13.txt");
     defer lines.deinit();
 
-    const games = try parseInput(std.heap.page_allocator, lines.items());
-    defer std.heap.page_allocator.free(games);
+    const games = try parseInput(init.gpa, lines.items());
+    defer init.gpa.free(games);
 
     std.debug.print("p1: {d}\n", .{solve(games, 0)});
     std.debug.print("p2: {d}\n", .{solve(games, 10000000000000)});

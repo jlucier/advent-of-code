@@ -32,7 +32,7 @@ pub fn Dijkstras(comptime VData: type, comptime Context: type) type {
         arena_owned: bool = false,
         arena: *ArenaAllocator,
         start: VData,
-        verts: std.AutoArrayHashMap(VData, Vertex),
+        verts: std.AutoArrayHashMapUnmanaged(VData, Vertex),
         context: Context,
 
         pub fn initWithArena(
@@ -42,8 +42,8 @@ pub fn Dijkstras(comptime VData: type, comptime Context: type) type {
             context: Context,
         ) !Self {
             const allocator = arena.allocator();
-            var dv = std.AutoArrayHashMap(VData, Vertex).init(allocator);
-            try dv.ensureTotalCapacity(initial_verts.len);
+            var dv: std.AutoArrayHashMapUnmanaged(VData, Vertex) = .empty;
+            try dv.ensureTotalCapacity(allocator, initial_verts.len);
 
             for (initial_verts) |vd| {
                 dv.putAssumeCapacity(vd, .{ .v = vd, .pred = PredList.init(allocator) });
@@ -96,7 +96,7 @@ pub fn Dijkstras(comptime VData: type, comptime Context: type) type {
 
         pub fn addVertex(self: *Self, v: VData) !void {
             self.verts.unlockPointers();
-            try self.verts.put(v, .{
+            try self.verts.put(self.arena.allocator(), v, .{
                 .v = v,
                 .pred = PredList.init(self.arena.allocator()),
             });
@@ -123,17 +123,14 @@ pub fn Dijkstras(comptime VData: type, comptime Context: type) type {
             ) Allocator.Error!void,
         ) !void {
             const allocator = self.arena.allocator();
-            var queue = std.PriorityQueue(
-                *Vertex,
-                void,
-                Vertex.compare,
-            ).init(allocator, {});
-            try queue.add(self.verts.getPtr(self.start).?);
+            var queue: std.PriorityQueue(*Vertex, void, Vertex.compare) = .empty;
+            defer queue.deinit(allocator);
+            try queue.push(allocator, self.verts.getPtr(self.start).?);
 
             var visited = try allocator.alloc(bool, self.verts.capacity());
             defer allocator.free(visited);
 
-            while (queue.removeOrNull()) |u| {
+            while (queue.pop()) |u| {
                 visited[self.verts.getIndex(u.v).?] = true;
                 if (print) |p| {
                     try p(allocator, self, u);
@@ -154,7 +151,7 @@ pub fn Dijkstras(comptime VData: type, comptime Context: type) type {
                         dv.d = next_cost;
                         dv.pred.clearRetainingCapacity();
                         try dv.pred.append(u.v);
-                        try queue.add(dv);
+                        try queue.push(allocator, dv);
                     } else if (next_cost == dv.d) {
                         // cost was tied, add predecessor and do not enqueue since we have
                         // already hit it

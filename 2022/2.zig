@@ -76,9 +76,9 @@ test "p2" {
     try std.testing.expectEqual(score(inputs[4..6]), 7);
 }
 
-pub fn main() void {
-    const allocator = std.heap.page_allocator;
-    const ll = zutils.fs.readLines(allocator, "~/sync/dev/aoc_inputs/2022/2.txt") catch {
+pub fn main(init: std.process.Init) void {
+    const allocator = init.gpa;
+    const ll = zutils.fs.readLines(.from(init), allocator, "~/sync/dev/aoc_inputs/2022/2.txt") catch {
         std.debug.print("failed to read\n", .{});
         return;
     };

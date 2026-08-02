@@ -1,16 +1,16 @@
 const std = @import("std");
 const zutils = @import("zutils");
 
-const RuleSet = std.AutoArrayHashMap(usize, std.AutoArrayHashMap(usize, void));
-fn destroyRuleSet(rs: *RuleSet) void {
+const RuleSet = std.AutoArrayHashMapUnmanaged(usize, std.AutoArrayHashMapUnmanaged(usize, void));
+fn destroyRuleSet(allocator: std.mem.Allocator, rs: *RuleSet) void {
     for (rs.values()) |*v| {
-        v.deinit();
+        v.deinit(allocator);
     }
-    rs.deinit();
+    rs.deinit(allocator);
 }
 
 fn parseRules(allocator: std.mem.Allocator, lines: []const []const u8) !RuleSet {
-    var rs = RuleSet.init(allocator);
+    var rs: RuleSet = .empty;
     for (lines) |ln| {
         const mid = std.mem.indexOfScalar(u8, ln, '|').?;
 
@@ -18,11 +18,11 @@ fn parseRules(allocator: std.mem.Allocator, lines: []const []const u8) !RuleSet 
         const b = try std.fmt.parseUnsigned(usize, ln[mid + 1 ..], 10);
 
         if (rs.getPtr(a)) |set| {
-            try set.put(b, {});
+            try set.put(allocator, b, {});
         } else {
-            var set = std.AutoArrayHashMap(usize, void).init(allocator);
-            try set.put(b, {});
-            try rs.put(a, set);
+            var set: std.AutoArrayHashMapUnmanaged(usize, void) = .empty;
+            try set.put(allocator, b, {});
+            try rs.put(allocator, a, set);
         }
     }
     return rs;
@@ -49,8 +49,8 @@ fn findEmpty(lines: []const []const u8) ?usize {
 }
 
 fn checkUpdate(allocator: std.mem.Allocator, update: []const usize, rs: *RuleSet) !bool {
-    var seen = std.AutoArrayHashMap(usize, void).init(allocator);
-    defer seen.deinit();
+    var seen: std.AutoArrayHashMapUnmanaged(usize, void) = .empty;
+    defer seen.deinit(allocator);
 
     var pass = true;
     for (update) |v| {
@@ -63,13 +63,13 @@ fn checkUpdate(allocator: std.mem.Allocator, update: []const usize, rs: *RuleSet
                 }
             }
         }
-        try seen.put(v, {});
+        try seen.put(allocator, v, {});
     }
     return pass;
 }
 
 const UpdSortCtx = struct {
-    num_rules: *const std.AutoArrayHashMap(usize, usize),
+    num_rules: *const std.AutoArrayHashMapUnmanaged(usize, usize),
 };
 
 fn updElemLessThan(ctx: UpdSortCtx, a: usize, b: usize) bool {
@@ -78,8 +78,8 @@ fn updElemLessThan(ctx: UpdSortCtx, a: usize, b: usize) bool {
 }
 
 fn fixUpdate(allocator: std.mem.Allocator, upd: []usize, rs: *const RuleSet) !void {
-    var num_rules = std.AutoArrayHashMap(usize, usize).init(allocator);
-    defer num_rules.deinit();
+    var num_rules: std.AutoArrayHashMapUnmanaged(usize, usize) = .empty;
+    defer num_rules.deinit(allocator);
 
     // for each item in the update, count number of rules applying to that number
     for (upd) |v| {
@@ -91,7 +91,7 @@ fn fixUpdate(allocator: std.mem.Allocator, upd: []usize, rs: *const RuleSet) !vo
                 }
             }
         }
-        try num_rules.put(v, nr);
+        try num_rules.put(allocator, v, nr);
     }
 
     // in order of most restricted number to least, place them
@@ -102,7 +102,7 @@ fn parts(allocator: std.mem.Allocator, lines: []const []const u8) ![2]usize {
     const empty = findEmpty(lines).?;
 
     var rs = try parseRules(allocator, lines[0..empty]);
-    defer destroyRuleSet(&rs);
+    defer destroyRuleSet(allocator, &rs);
 
     var p1: usize = 0;
     var p2: usize = 0;
@@ -165,11 +165,11 @@ test "parts" {
     try std.testing.expectEqual(123, ans[1]);
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2024/5.txt");
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2024/5.txt");
     defer lines.deinit();
 
-    const ans = try parts(std.heap.page_allocator, lines.items());
+    const ans = try parts(init.gpa, lines.items());
     std.debug.print("p1: {d}\n", .{ans[0]});
     std.debug.print("p2: {d}\n", .{ans[1]});
 }

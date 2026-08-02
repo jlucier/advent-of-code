@@ -19,13 +19,13 @@ fn findShortestPath(allocator: std.mem.Allocator, lines: []const []const u8) !us
     const nrows: isize = @intCast(lines.len);
     const ncols: isize = @intCast(lines[0].len);
 
-    var queue = std.PriorityQueue(Path, void, comparePaths).init(allocator, {});
-    defer queue.deinit();
-    try queue.add(.{ .loc = start, .est = end.sub(start).manhattanMag() });
-    var visited = std.AutoArrayHashMap(V2, usize).init(allocator);
-    defer visited.deinit();
+    var queue: std.PriorityQueue(Path, void, comparePaths) = .empty;
+    defer queue.deinit(allocator);
+    try queue.push(allocator, .{ .loc = start, .est = end.sub(start).manhattanMag() });
+    var visited: std.AutoArrayHashMapUnmanaged(V2, usize) = .empty;
+    defer visited.deinit(allocator);
 
-    while (queue.removeOrNull()) |p| {
+    while (queue.pop()) |p| {
         if (p.loc.equal(end)) {
             std.debug.print("\n", .{});
             for (lines, 0..) |ln, j| {
@@ -45,7 +45,7 @@ fn findShortestPath(allocator: std.mem.Allocator, lines: []const []const u8) !us
             }
             return p.dist;
         }
-        try visited.put(p.loc, p.dist);
+        try visited.put(allocator, p.loc, p.dist);
 
         const c = lines[@intCast(p.loc.y)][@intCast(p.loc.x)];
         const curr_elv: i8 = if (c == 'S') @intCast('a') else @intCast(c);
@@ -77,7 +77,7 @@ fn findShortestPath(allocator: std.mem.Allocator, lines: []const []const u8) !us
 
             if (delta <= 1) {
                 const nc_i: isize = @intCast(next_cost);
-                try queue.add(.{
+                try queue.push(allocator, .{
                     .loc = n,
                     .dist = next_cost,
                     .est = end.sub(n).manhattanMag() + nc_i,
@@ -101,9 +101,10 @@ test "one" {
     try std.testing.expectEqual(31, d);
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2022/12.txt");
-    const d = try findShortestPath(std.heap.page_allocator, lines.items());
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2022/12.txt");
+    defer lines.deinit();
+    const d = try findShortestPath(init.gpa, lines.items());
 
     std.debug.print("p1: {d}\n", .{d});
 }

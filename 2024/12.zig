@@ -5,13 +5,14 @@ const V2 = zutils.V2(isize);
 const Lines = []const []const u8;
 
 const Region = struct {
+    allocator: std.mem.Allocator,
     crop: u8,
     area: usize = 0,
     perimeter: usize = 0,
-    border: std.AutoArrayHashMap(V2, void),
+    border: std.AutoArrayHashMapUnmanaged(V2, void) = .empty,
 
     fn deinit(self: *Region) void {
-        self.border.deinit();
+        self.border.deinit(self.allocator);
     }
 
     fn p1Price(self: *const Region) usize {
@@ -19,7 +20,7 @@ const Region = struct {
     }
 
     fn addBorder(self: *Region, v: V2) !void {
-        _ = try self.border.getOrPut(v);
+        _ = try self.border.getOrPut(self.allocator, v);
         self.perimeter += 1;
     }
 };
@@ -50,8 +51,8 @@ fn parseRegions(allocator: std.mem.Allocator, lines: Lines) !std.array_list.Mana
             const res = seen.getOrPutAssumeCapacity(pos);
             if (!res.found_existing) {
                 try regions.append(.{
+                    .allocator = allocator,
                     .crop = c,
-                    .border = std.AutoArrayHashMap(V2, void).init(allocator),
                 });
                 try expandRegion(allocator, &seen, &regions.items[regions.items.len - 1], pos, lines);
             }
@@ -108,13 +109,13 @@ fn getOutline(
     allocator: std.mem.Allocator,
     region: *const Region,
     lines: Lines,
-) !std.AutoArrayHashMap(V2, void) {
-    var ret = std.AutoArrayHashMap(V2, void).init(allocator);
+) !std.AutoArrayHashMapUnmanaged(V2, void) {
+    var ret: std.AutoArrayHashMapUnmanaged(V2, void) = .empty;
     for (region.border.keys()) |v| {
         for (v.neighbors()) |n| {
             // includes nulls
             if (getCrop(lines, n) != region.crop) {
-                try ret.put(n, {});
+                try ret.put(allocator, n, {});
             }
         }
     }
@@ -325,11 +326,11 @@ test "example" {
     try std.testing.expectEqual(1206, ans[1]);
 }
 
-pub fn main() !void {
-    const lines = try zutils.fs.readLines(std.heap.page_allocator, "~/sync/dev/aoc_inputs/2024/12.txt");
+pub fn main(init: std.process.Init) !void {
+    const lines = try zutils.fs.readLines(.from(init), init.gpa, "~/sync/dev/aoc_inputs/2024/12.txt");
     defer lines.deinit();
 
-    const ans = try problem(std.heap.page_allocator, lines.items());
+    const ans = try problem(init.gpa, lines.items());
     std.debug.print("p1: {d}\n", .{ans[0]});
     std.debug.print("p2: {d}\n", .{ans[1]});
 }
