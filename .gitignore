@@ -114,6 +114,7 @@ venv.bak/
 # zig
 .zig-cache
 zig-out
+zig-pkg
 
 # perf stuff
 *.data*

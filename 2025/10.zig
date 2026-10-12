@@ -1,8 +1,6 @@
 const std = @import("std");
 const zutils = @import("zutils");
-const z3 = @cImport({
-    @cInclude("z3.h");
-});
+const z3 = @import("z3");
 
 const Machine = struct {
     target: []u8 = undefined,

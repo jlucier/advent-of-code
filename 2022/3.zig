@@ -16,7 +16,7 @@ fn charToPriorityIdx(ch: u8) u8 {
 }
 
 fn findSharedBetweenComps(sack: []const u8) !u8 {
-    var s1 = std.StaticBitSet(52).initEmpty();
+    var s1 = std.StaticBitSet(52).empty;
 
     for (sack[0 .. sack.len / 2]) |c| {
         s1.set(charToPriorityIdx(c));
@@ -41,12 +41,12 @@ fn p1Sacks(sacks: []const []const u8) !u32 {
 }
 
 fn getBadge(allocator: std.mem.Allocator, group: []const []const u8) !u8 {
-    const Bset = std.bit_set.StaticBitSet(52);
+    const Bset = std.StaticBitSet(52);
     const sets: []Bset = try allocator.alloc(Bset, group.len);
     defer allocator.free(sets);
 
     for (sets, 0..) |*bset, i| {
-        bset.* = Bset.initEmpty();
+        bset.* = Bset.empty;
 
         for (group[i]) |c| {
             bset.set(charToPriorityIdx(c));

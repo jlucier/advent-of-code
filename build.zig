@@ -1,9 +1,15 @@
 const std = @import("std");
+const Translator = @import("translate_c").Translator;
 
 const YEAR_DIRS = [_][]const u8{ "2022", "2024", "2025" };
 const DEPEND_ON_Z3 = [_][]const u8{"2025_10"};
 
-fn addZ3(b: *std.Build, comps: []*std.Build.Step.Compile) void {
+fn addZ3(
+    b: *std.Build,
+    comps: []*std.Build.Step.Compile,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+) void {
     // Configure
     const z3_src = "vendor/z3";
     const z3_build = "zig-out/z3-build";
@@ -28,12 +34,20 @@ fn addZ3(b: *std.Build, comps: []*std.Build.Step.Compile) void {
         "--parallel",
     });
     cmake_build.step.dependOn(&cmake_configure.step);
+    const z3_c: Translator = .init(b.dependency("translate_c", .{}), .{
+        .name = "z3",
+        .c_source_file = b.path("2025/z3_import.h"),
+        .target = target,
+        .optimize = optimize,
+    });
+    z3_c.addIncludePath(b.path(b.pathJoin(&.{ z3_src, "/src/api" })));
+    z3_c.addIncludePath(b.path(b.pathJoin(&.{ z3_build, "/include" })));
+    z3_c.run.step.dependOn(&cmake_build.step);
 
     for (comps) |c| {
         c.step.dependOn(&cmake_build.step);
         const m = c.root_module;
-        m.addIncludePath(b.path(b.pathJoin(&.{ z3_src, "/src/api" })));
-        m.addIncludePath(b.path(b.pathJoin(&.{ z3_build, "/include" })));
+        m.addImport("z3", z3_c.mod);
 
         m.addLibraryPath(b.path(z3_build));
         m.linkSystemLibrary("z3", .{});
@@ -61,7 +75,9 @@ pub fn build(b: *std.Build) !void {
     // iterate through day files and add targets
     const io = b.graph.io;
     const cwd: std.Io.Dir = .cwd();
-    var z3_dependants = std.array_list.Managed(*std.Build.Step.Compile).init(std.heap.page_allocator);
+    var z3_dependants = std.array_list.Managed(*std.Build.Step.Compile).init(
+        std.heap.page_allocator,
+    );
     defer z3_dependants.deinit();
 
     for (YEAR_DIRS) |y| {
@@ -124,6 +140,6 @@ pub fn build(b: *std.Build) !void {
         }
     }
     if (z3_dependants.items.len > 0) {
-        addZ3(b, z3_dependants.items);
+        addZ3(b, z3_dependants.items, target, optimize);
     }
 }

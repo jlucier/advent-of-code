@@ -4,7 +4,7 @@ const zutils = @import("zutils");
 const ASCII_A = 97;
 
 fn searchForNUnique(data: []const u8, n: u8) usize {
-    var counts = [_]u8{0} ** 26;
+    var counts: [26]u8 = @splat(0);
 
     var i: usize = 0;
     while (i < data.len) : (i += 1) {

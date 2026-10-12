@@ -105,7 +105,7 @@ fn reactTail(head: *const V2, tail: *V2) V2 {
 fn trackTail(allocator: std.mem.Allocator, moves: []const []const u8, comptime n: comptime_int) !usize {
     var positions: std.AutoArrayHashMapUnmanaged(V2, void) = .empty;
     defer positions.deinit(allocator);
-    var rope = [_]V2{.{}} ** n;
+    var rope: [n]V2 = @splat(V2{});
 
     // start processing
     var head = &rope[0];
