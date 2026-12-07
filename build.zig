@@ -1,7 +1,7 @@
 const std = @import("std");
 const Translator = @import("translate_c").Translator;
 
-const YEAR_DIRS = [_][]const u8{ "2022", "2024", "2025" };
+const YEAR_DIRS = [_][]const u8{ "2022", "2024", "2025", "2026" };
 const DEPEND_ON_Z3 = [_][]const u8{"2025_10"};
 
 const Z3_CMAKE_OPTIONS = [_][]const u8{
