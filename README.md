@@ -17,7 +17,7 @@ Run commands from the repository root with Zig 0.17.0. Targets use the name `<ye
 
 Replace the year and day in these examples as needed. Add `--release=fast` for an optimized build, for example `zig build run_2025_10 --release=fast`. Tests use their embedded examples; running a solution requires its puzzle input at the path specified in that day's source.
 
-The Z3-dependent target `2025_10` requires CMake and a C++ compiler. The build compiles vendored Z3 and translates its C header using the pinned `translate-c` dependency.
+The Z3-dependent target `2025_10` requires CMake and a C++ compiler. The build caches Z3 by its clean submodule revision and CMake options, so normal builds skip CMake entirely. A dirty or unavailable Git checkout rebuilds conservatively. Z3's C header is translated using the pinned `translate-c` dependency.
 
 ## Year benchmarks
 
