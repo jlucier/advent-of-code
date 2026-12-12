@@ -25,17 +25,23 @@ fn doP2(program: []const u8) usize {
     var travel: usize = 0;
     var pos: usize = 0;
 
+    var counts: [6]usize = .{ 0, 0, 0, 0, 0, 0 };
+
+    for (program) |c| {
+        if (std.mem.indexOfScalar(u8, opt_order, c)) |i| {
+            counts[i] += 1;
+        }
+    }
+
     // reversed with r first
-    for (opt_order, 0..) |c, j| {
-        const num = std.mem.countScalar(u8, program, c);
+    for (counts, 0..) |num, j| {
         // don't double count if we just moved
         const corr: usize = if (j > 0 and num > 0) num - 1 else num;
 
         travel += corr * 6;
 
         // move
-        const tmp = std.mem.indexOfScalar(u8, program, opt_order[j + 1]);
-        if (j < opt_order.len - 1 and tmp != null) {
+        if (j < opt_order.len - 1 and counts[j + 1] > 0) {
             for (1..WAYPOINTS.len) |i| {
                 const next_pos = (pos + i) % WAYPOINTS.len;
 
