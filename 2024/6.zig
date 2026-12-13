@@ -100,7 +100,7 @@ fn parse(allocator: std.mem.Allocator, lines: []const []const u8) !ParseReturnVa
         .grid = try Grid.init2DSliceWithParser(u8, allocator, lines, parseGridCell),
         .guard = Guard.init(allocator),
     };
-    try ret.grid.transposeY();
+    ret.grid.transposeY();
 
     outer: for (lines, 0..) |ln, y| {
         for (ln, 0..) |c, x| {

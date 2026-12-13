@@ -2,16 +2,15 @@ const std = @import("std");
 const vec = @import("vec.zig");
 const fmt = @import("fmt.zig");
 
-pub fn Grid(comptime T: type) type {
+pub fn GridView(comptime T: type) type {
     return struct {
         const Self = @This();
 
-        gpa: std.mem.Allocator,
         nrows: usize,
         ncols: usize,
-        data: []T,
+        data: []const T,
 
-        const Iterator = struct {
+        pub const Iterator = struct {
             curr: vec.V2u,
             ncols: usize,
             nrows: usize,
@@ -36,7 +35,7 @@ pub fn Grid(comptime T: type) type {
             all,
         };
 
-        const NeighborIterator = struct {
+        pub const NeighborIterator = struct {
             positions: [8]vec.V2u = undefined,
             curr: usize = 0,
             total: usize = 0,
@@ -49,12 +48,240 @@ pub fn Grid(comptime T: type) type {
             }
         };
 
+        pub fn init(nrows: usize, ncols: usize, data: []const T) Self {
+            return .{
+                .nrows = nrows,
+                .ncols = ncols,
+                .data = data,
+            };
+        }
+
+        pub fn dataIdx(self: *const Self, r: usize, col: usize) usize {
+            return r * self.ncols + col;
+        }
+
+        pub fn dataIdxV(self: *const Self, v: vec.V2u) usize {
+            return self.dataIdx(v.y, v.x);
+        }
+
+        pub fn at(self: *const Self, r: usize, col: usize) T {
+            return self.data[self.dataIdx(r, col)];
+        }
+
+        pub fn atV(self: *const Self, v: vec.V2u) T {
+            return self.at(v.y, v.x);
+        }
+
+        pub fn row(self: *const Self, r: usize) []const T {
+            const st = self.dataIdx(r, 0);
+            return self.data[st .. st + self.ncols];
+        }
+
+        pub fn inBounds(self: *const Self, x: anytype, y: anytype) bool {
+            return x >= 0 and x < self.ncols and y >= 0 and y < self.nrows;
+        }
+        pub fn iterator(self: *const Self) Iterator {
+            return Iterator{
+                .curr = .{},
+                .ncols = self.ncols,
+                .nrows = self.nrows,
+            };
+        }
+
+        pub fn neighbors(self: *const Self, loc: vec.V2u, typ: NeighborType) NeighborIterator {
+            var nbors = NeighborIterator{};
+            const iy: isize = @intCast(loc.y);
+            const ix: isize = @intCast(loc.x);
+            const steps = [3]isize{ -1, 0, 1 };
+
+            for (steps) |sy| {
+                const y = iy + sy;
+
+                for (steps) |sx| {
+                    const x = ix + sx;
+
+                    if ((x == ix and y == iy) or !self.inBounds(x, y)) {
+                        continue;
+                    }
+
+                    const thisType = if (x != ix and y != iy) NeighborType.diagonal //
+                    else NeighborType.cardinal;
+                    if (typ != .all and typ != thisType) {
+                        continue;
+                    }
+
+                    nbors.positions[nbors.total] = .{ .x = @intCast(x), .y = @intCast(y) };
+                    nbors.total += 1;
+                }
+            }
+            return nbors;
+        }
+
+        pub fn print(self: *const Self) void {
+            self.printHl(null);
+        }
+
+        pub fn printHl(self: *const Self, highlight: ?[]const vec.V2u) void {
+            std.debug.print("<GridView({}) {d}x{d}\n", .{ T, self.nrows, self.ncols });
+            var i: usize = 0;
+            while (i < self.nrows) : (i += 1) {
+                var j: usize = 0;
+                if (T == u8 and (highlight == null or highlight.?.len == 0)) {
+                    std.debug.print(
+                        "  {s} ({d})\n",
+                        .{ self.data[i * self.ncols .. (i + 1) * self.ncols], i },
+                    );
+                } else {
+                    std.debug.print("  ", .{});
+                    while (j < self.ncols) : (j += 1) {
+                        var color: []const u8 = "";
+                        var reset: []const u8 = "";
+                        if (highlight) |hl| {
+                            for (hl) |v| {
+                                if (v.x == j and v.y == i) {
+                                    color = fmt.ANSI_RED;
+                                    reset = fmt.ANSI_RESET;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (T == u8) {
+                            std.debug.print(
+                                "{s}{c}{s}",
+                                .{ color, self.at(i, j), reset },
+                            );
+                        } else {
+                            std.debug.print(
+                                "{s}{}{s}{s}",
+                                .{
+                                    color,
+                                    self.at(i, j),
+                                    reset,
+                                    if (j + 1 >= self.ncols) "" else " ",
+                                },
+                            );
+                        }
+                    }
+                    std.debug.print("  ({d})\n", .{i});
+                }
+            }
+            std.debug.print(">\n", .{});
+        }
+    };
+}
+
+pub fn UnmanagedGrid(comptime T: type) type {
+    return struct {
+        const Self = @This();
+        const GView = GridView(T);
+
+        data: []T,
+        view: GridView(T),
+
+        const Iterator = GView.Iterator;
+        const NeighborIterator = GView.NeighborIterator;
+        const NeighborType = GView.NeighborType;
+
+        pub fn init(nrows: usize, ncols: usize, data: []T) Self {
+            return .{
+                .data = data,
+                .view = GView.init(nrows, ncols, data),
+            };
+        }
+
+        pub fn fill(self: *Self, v: T) void {
+            for (self.data) |*it| {
+                it.* = v;
+            }
+        }
+
+        /// Swap the Y Axis
+        pub fn transposeY(self: *Self) void {
+            const nrows = self.view.nrows;
+            const ncols = self.view.ncols;
+
+            for (0..nrows / 2) |i| {
+                const row_i = self.data[i * ncols .. (i + 1) * ncols];
+                const row_ni = //
+                    self.data[(nrows - i - 1) * ncols .. (nrows - i) * ncols];
+
+                for (0..ncols) |j| {
+                    const tmp = row_i[j];
+                    row_i[j] = row_ni[j];
+                    row_ni[j] = tmp;
+                }
+            }
+        }
+
+        pub fn dataIdx(self: *const Self, row: usize, col: usize) usize {
+            return self.view.dataIdx(row, col);
+        }
+
+        pub fn dataIdxV(self: *const Self, v: vec.V2u) usize {
+            return self.view.dataIdxV(v);
+        }
+
+        pub fn at(self: *const Self, row: usize, col: usize) T {
+            return self.view.at(row, col);
+        }
+
+        pub fn atPtr(self: *Self, row: usize, col: usize) *T {
+            return &self.data[self.dataIdx(row, col)];
+        }
+
+        pub fn atV(self: *const Self, v: vec.V2u) T {
+            return self.view.atV(v);
+        }
+
+        pub fn atPtrV(self: *Self, v: vec.V2u) *T {
+            return self.atPtr(v.y, v.x);
+        }
+
+        pub fn inBounds(self: *const Self, x: anytype, y: anytype) bool {
+            return self.view.inBounds(x, y);
+        }
+
+        pub fn iterator(self: *const Self) GridView(T).Iterator {
+            return self.view.iterator();
+        }
+
+        pub fn neighbors(self: *const Self, loc: vec.V2u, typ: NeighborType) NeighborIterator {
+            return self.view.neighbors(loc, typ);
+        }
+
+        pub fn print(self: *const Self) void {
+            self.view.print();
+        }
+
+        pub fn printHl(self: *const Self, highlight: ?[]const vec.V2u) void {
+            self.view.printHl(highlight);
+        }
+    };
+}
+
+pub fn Grid(comptime T: type) type {
+    return struct {
+        const Self = @This();
+        const UGrid = UnmanagedGrid(T);
+        const Iterator = UGrid.Iterator;
+        const NeighborIterator = UGrid.NeighborIterator;
+        const NeighborType = UGrid.NeighborType;
+
+        gpa: std.mem.Allocator,
+        nrows: usize,
+        ncols: usize,
+        data: []T,
+        u_grid: UGrid,
+
         pub fn init(gpa: std.mem.Allocator, rows: usize, cols: usize) !Self {
+            const d = try gpa.alloc(T, rows * cols);
             return .{
                 .gpa = gpa,
                 .nrows = rows,
                 .ncols = cols,
-                .data = try gpa.alloc(T, rows * cols),
+                .data = d,
+                .u_grid = UGrid.init(rows, cols, d),
             };
         }
 
@@ -109,154 +336,57 @@ pub fn Grid(comptime T: type) type {
             self.gpa.free(self.data);
         }
 
-        pub fn clone(self: *const Self) !Self {
-            return .{
-                .gpa = self.gpa,
-                .data = try self.gpa.dupe(T, self.data),
-                .nrows = self.nrows,
-                .ncols = self.ncols,
-            };
-        }
-
         pub fn fill(self: *Self, v: T) void {
-            for (self.data) |*it| {
-                it.* = v;
-            }
+            self.u_grid.fill(v);
         }
 
         /// Swap the Y Axis
-        pub fn transposeY(self: *Self) !void {
-            const swap = try self.gpa.alloc(T, self.ncols);
-            defer self.gpa.free(swap);
-
-            var i: usize = 0;
-            while (i < self.nrows / 2) : (i += 1) {
-                const row_i = self.data[i * self.ncols .. (i + 1) * self.ncols];
-                const row_ni = self.data[(self.nrows - i - 1) * self.ncols .. (self.nrows - i) * self.ncols];
-                // copy row i to swap
-                std.mem.copyForwards(T, swap, row_i);
-                // copy row (nrows - i) to row i
-                std.mem.copyForwards(T, row_i, row_ni);
-                // swap to ni
-                std.mem.copyForwards(T, row_ni, swap);
-            }
+        pub fn transposeY(self: *Self) void {
+            self.u_grid.transposeY();
         }
 
         pub fn dataIdx(self: *const Self, row: usize, col: usize) usize {
-            return row * self.ncols + col;
+            return self.u_grid.dataIdx(row, col);
         }
 
         pub fn dataIdxV(self: *const Self, v: vec.V2u) usize {
-            return self.dataIdx(v.y, v.x);
+            return self.u_grid.dataIdxV(v);
         }
 
         pub fn at(self: *const Self, row: usize, col: usize) T {
-            return self.data[self.dataIdx(row, col)];
+            return self.u_grid.at(row, col);
         }
 
         pub fn atPtr(self: *Self, row: usize, col: usize) *T {
-            return &self.data[self.dataIdx(row, col)];
+            return self.u_grid.atPtr(row, col);
         }
 
         pub fn atV(self: *const Self, v: vec.V2u) T {
-            return self.at(v.y, v.x);
+            return self.u_grid.atV(v);
         }
 
         pub fn atPtrV(self: *Self, v: vec.V2u) *T {
-            return self.atPtr(v.y, v.x);
+            return self.u_grid.atPtrV(v);
         }
 
         pub fn inBounds(self: *const Self, x: anytype, y: anytype) bool {
-            return x >= 0 and x < self.ncols and y >= 0 and y < self.nrows;
+            return self.u_grid.inBounds(x, y);
         }
 
         pub fn iterator(self: *const Self) Iterator {
-            return Iterator{
-                .curr = .{},
-                .ncols = self.ncols,
-                .nrows = self.nrows,
-            };
+            return self.u_grid.iterator();
         }
 
         pub fn neighbors(self: *const Self, loc: vec.V2u, typ: NeighborType) NeighborIterator {
-            var nbors = NeighborIterator{};
-            const iy: isize = @intCast(loc.y);
-            const ix: isize = @intCast(loc.x);
-            const steps = [3]isize{ -1, 0, 1 };
-
-            for (steps) |sy| {
-                const y = iy + sy;
-
-                for (steps) |sx| {
-                    const x = ix + sx;
-
-                    if ((x == ix and y == iy) or !self.inBounds(x, y)) {
-                        continue;
-                    }
-
-                    const thisType = if (x != ix and y != iy) NeighborType.diagonal //
-                    else NeighborType.cardinal;
-                    if (typ != .all and typ != thisType) {
-                        continue;
-                    }
-
-                    nbors.positions[nbors.total] = .{ .x = @intCast(x), .y = @intCast(y) };
-                    nbors.total += 1;
-                }
-            }
-            return nbors;
+            return self.u_grid.neighbors(loc, typ);
         }
 
         pub fn print(self: *const Self) void {
-            self.printHl(null);
+            self.u_grid.print();
         }
 
         pub fn printHl(self: *const Self, highlight: ?[]const vec.V2u) void {
-            std.debug.print("<Grid({}) {d}x{d}\n", .{ T, self.nrows, self.ncols });
-            var i: usize = 0;
-            while (i < self.nrows) : (i += 1) {
-                var j: usize = 0;
-                if (T == u8 and (highlight == null or highlight.?.len == 0)) {
-                    std.debug.print(
-                        "  {s} ({d})\n",
-                        .{ self.data[i * self.ncols .. (i + 1) * self.ncols], i },
-                    );
-                } else {
-                    std.debug.print("  ", .{});
-                    while (j < self.ncols) : (j += 1) {
-                        var color: []const u8 = "";
-                        var reset: []const u8 = "";
-                        if (highlight) |hl| {
-                            for (hl) |v| {
-                                if (v.x == j and v.y == i) {
-                                    color = fmt.ANSI_RED;
-                                    reset = fmt.ANSI_RESET;
-                                    break;
-                                }
-                            }
-                        }
-
-                        if (T == u8) {
-                            std.debug.print(
-                                "{s}{c}{s}",
-                                .{ color, self.at(i, j), reset },
-                            );
-                        } else {
-                            std.debug.print(
-                                "{s}{}{s}{s}",
-                                .{
-                                    color,
-                                    self.at(i, j),
-                                    reset,
-                                    if (j + 1 >= self.ncols) "" else " ",
-                                },
-                            );
-                        }
-                    }
-                    std.debug.print("  ({d})\n", .{i});
-                }
-            }
-            std.debug.print(">\n", .{});
+            self.u_grid.printHl(highlight);
         }
     };
 }
@@ -284,7 +414,7 @@ test "grid reverse" {
     try std.testing.expectEqual('.', g.at(0, 1));
     try std.testing.expectEqual('#', g.at(2, 1));
 
-    try g.transposeY();
+    g.transposeY();
 
     try std.testing.expectEqual('.', g.at(0, 0));
     try std.testing.expectEqual('.', g.at(1, 0));

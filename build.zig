@@ -146,6 +146,7 @@ pub fn build(b: *std.Build) !void {
     defer z3_dependants.deinit();
 
     for (YEAR_DIRS) |y| {
+        b.dependOnDirectoryContents(b.path(y));
         const year = try cwd.openDir(io, y, .{ .iterate = true });
         defer year.close(io);
         const run_year_step = b.step(b.fmt("run_{s}", .{y}), b.fmt("Run all in {s}", .{y}));

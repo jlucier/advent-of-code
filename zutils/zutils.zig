@@ -8,6 +8,8 @@ pub const graph = @import("graph.zig");
 pub const str = @import("str.zig");
 
 pub const Grid = grid.Grid;
+pub const GridView = grid.GridView;
+pub const UnmanagedGrid = grid.UnmanagedGrid;
 pub const V2 = vec.V2;
 pub const V2u = vec.V2u;
 pub const V2i = vec.V2i;
