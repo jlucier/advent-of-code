@@ -90,6 +90,12 @@ pub fn Dijkstras(comptime VData: type, comptime Context: type) type {
             self.verts.getPtr(self.start).?.d = 0;
         }
 
+        pub fn resetNewStart(self: *Self, s: VData) void {
+            // set new start first so it gets cost 0
+            self.start = s;
+            self.reset();
+        }
+
         pub fn addVertex(self: *Self, v: VData) !void {
             self.verts.unlockPointers();
             try self.verts.put(self.arena.allocator(), v, .{
